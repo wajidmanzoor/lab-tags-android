@@ -119,15 +119,15 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 </style>
 <section id="v-tags" hidden>
   <div class="card" style="display:grid;gap:14px">
-    <h2 style="font-size:20px">Make printable tags</h2>
-    <div class="presets" id="presets"></div>
+    <h2 style="font-size:20px">Make mouse ear tags</h2>
+    <div class="presets" id="presets" hidden></div>
     <div class="prev"><div id="tagSvg"></div><div><div class="dims mono" id="dims">–</div><div class="small mute" id="dimNote"></div></div></div>
     <div class="grid2">
       <div><label for="tCount">How many tags</label><input id="tCount" type="number" min="1" max="200" value="24"></div>
       <div><label for="tNext">Next ID number</label><input id="tNext" type="number" min="1" max="999999" class="mono"></div>
       <div style="grid-column:1/-1" id="flatStyle"><label for="tStyle">Print style</label><select id="tStyle"><option value="recessed">Recessed wells, ink-fill (resin)</option><option value="raised">Raised code, filament swap (FDM)</option><option value="inlay">Two-colour flush inlay (multi-material)</option></select></div>
     </div>
-    <div class="grid2" id="earOpts">
+    <div class="grid2" id="earOpts" hidden>
       <div><label for="tGap">Ear gap, mm</label><input id="tGap" type="number" step="0.05" min="0.2" max="2"></div>
       <div><label for="tPost">Post diameter, mm</label><input id="tPost" type="number" step="0.05" min="0.5" max="1.5"></div>
     </div>
@@ -346,8 +346,7 @@ if (typeof module !== "undefined") module.exports = TagCore;
 // Units: mm. Tag is modelled code-face up; the post points down (-z).
 var EarTag = (function () {
   var PRESETS = {
-    mouse: { module: 0.30, base: 0.8, relief: 0.3, post: 0.70, gap: 0.5 },
-    rat:   { module: 0.40, base: 1.0, relief: 0.3, post: 0.90, gap: 0.9 }
+    mouse: { module: 0.30, base: 0.8, relief: 0.3, post: 0.70, gap: 0.5 }
   };
 
   // Derived sizes from the post diameter so every part scales together.
@@ -741,9 +740,6 @@ $("#animals").addEventListener("click", e => { const b = e.target.closest("[data
 /* ---------- tag maker ---------- */
 const PRESETS = [
   { id: "ear-mouse", name: "Ear tag · mouse", sub: "3.6 mm square, snap cap", ear: "mouse", v: { fmt: "datamatrix", mod: 0.3, quiet: 1, base: 0.8, rel: 0.3, hole: 0, style: "recessed" } },
-  { id: "ear-rat", name: "Ear tag · rat", sub: "4.8 mm square, snap cap", ear: "rat", v: { fmt: "datamatrix", mod: 0.4, quiet: 1, base: 1.0, rel: 0.3, hole: 0, style: "recessed" } },
-  { id: "fdm", name: "Flat tag · FDM", sub: "Data Matrix, about 7 mm", v: { fmt: "datamatrix", mod: 0.6, quiet: 1, base: 1.0, rel: 0.4, hole: 1.5, style: "raised" } },
-  { id: "cage", name: "Cage tag", sub: "QR, about 25 mm", v: { fmt: "qrcode", mod: 1.0, quiet: 2, base: 1.2, rel: 0.6, hole: 3, style: "raised" } }
 ];
 const T = { preset: "ear-mouse", ear: "mouse" };
 let MF = null;
@@ -752,7 +748,7 @@ const tv = () => ({ ear: T.ear, earGap: +$("#tGap").value || 0.5, post: +$("#tPo
 function applyPreset(id) {
   const p = PRESETS.find(x => x.id === id); T.preset = id; T.ear = p.ear || null;
   if (p.ear) { $("#tGap").value = EarTag.PRESETS[p.ear].gap; $("#tPost").value = EarTag.PRESETS[p.ear].post; }
-  $("#earOpts").hidden = !p.ear; $("#flatOpts").hidden = !!p.ear; $("#flatStyle").hidden = !!p.ear;
+  $("#flatOpts").hidden = true; $("#flatStyle").hidden = true;
   $("#tFmt").value = p.v.fmt; $("#tMod").value = p.v.mod; $("#tQuiet").value = p.v.quiet; $("#tBase").value = p.v.base; $("#tRel").value = p.v.rel; $("#tHole").value = p.v.hole; $("#tStyle").value = p.v.style;
   renderPresets(); if (S.view === "tags") renderTagPreview();
 }
