@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lab Animal Tags</title>
+<style>
+/* VOICE: clinical, quiet, fast to use with gloves on.
+   IDEA: the cage card - white card, ruled fields, a big ID you can read across the room.
+   PICTURE: the scan target + the animal's card itself.
+   COLOUR and TYPE: card white, ink, cage-card blue, red only for destructive acts; system sans + mono for IDs (offline).
+   LAYOUT: one column, project bar on top, tab bar at the bottom for thumbs on Android. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f5,#0f141a);--card:light-dark(#ffffff,#18202a);--ink:light-dark(#141a22,#e8edf3);--mute:light-dark(#5b6675,#97a3b3);--rule:light-dark(#d7dde5,#2a3542);--blue:light-dark(#1d5fc4,#6aa5ff);--blueink:light-dark(#ffffff,#08111f);--soft:light-dark(#e3edfb,#1b2b44);--red:light-dark(#c62828,#ff7b72);--redsoft:light-dark(#fdecea,#3a1d1d);--ok:light-dark(#1b7f4b,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Roboto,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:84px}
+.mono{font-family:"Roboto Mono",ui-monospace,monospace}
+h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;width:100%;min-height:44px;padding:9px 11px;border:1px solid var(--rule);border-radius:8px;background:var(--card)}
+textarea{min-height:72px;resize:vertical}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--rule);background:var(--card);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:var(--blueink)}
+.btn.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent)}
+.btn.danger.fill{background:var(--red);color:#fff;border-color:var(--red)}
+.btn:disabled{opacity:.5;cursor:default}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:16px}
+.mute{color:var(--mute)}.small{font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;font-size:14px;font-weight:500;color:var(--mute);margin-bottom:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+.top .wrap{display:flex;gap:10px;align-items:center;padding-block:10px}
+.brand{font-weight:700;font-size:17px;white-space:nowrap}
+.top select{flex:1;font-weight:600}
+.banner{font-size:14px;padding:8px 14px;background:var(--soft);color:var(--ink);text-align:center}
+</style>
+<header class="top">
+  <div class="wrap">
+    <span class="brand">Lab Tags</span>
+    <select id="projSel" aria-label="Project"><option>Loading…</option></select>
+    <button class="btn" id="newProj" aria-label="New project">+ New</button>
+  </div>
+  <div class="banner" id="banner" hidden></div>
+</header>
+
+<main class="wrap" id="main" style="padding-top:14px">
+
+<style>
+.scanpad{display:grid;gap:12px}
+.target{border:0;width:100%;font:inherit;position:relative;display:grid;place-items:center;min-height:230px;border-radius:16px;background:var(--blue);color:var(--blueink);cursor:pointer;overflow:hidden;text-align:center;padding:20px}
+.target svg{width:110px;height:110px}
+.target strong{display:block;font-size:24px;margin-top:8px}
+.target span{opacity:.85;font-size:15px}
+.target input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.status{min-height:24px;font-size:15px}
+.status.err{color:var(--red)}.status.ok{color:var(--ok)}
+.idbig{font-size:clamp(30px,9vw,46px);font-weight:600;letter-spacing:.02em;line-height:1}
+.rec h2{font-size:22px;margin:6px 0 2px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--rule);margin-top:14px}
+.fields div{padding:9px 0;border-bottom:1px solid var(--rule)}
+.fields div:nth-child(odd){padding-right:10px}
+.fields b{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+.log{list-style:none;padding:0;margin:8px 0 0}
+.log li{padding:9px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.log time{font-size:13px;color:var(--mute);display:block}
+</style>
+<section id="v-scan" class="scanpad">
+  <button class="target" id="target" type="button">
+    <div>
+      <svg viewBox="0 0 110 110" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true"><path d="M8 32V8h24M78 8h24v24M102 78v24H78M32 102H8V78"/><g fill="currentColor" stroke="none"><rect x="34" y="34" width="8" height="42"/><rect x="34" y="68" width="42" height="8"/><rect x="50" y="34" width="8" height="8"/><rect x="66" y="34" width="8" height="8"/><rect x="58" y="42" width="8" height="8"/><rect x="66" y="50" width="8" height="8"/><rect x="50" y="52" width="8" height="8"/></g></svg>
+      <strong>Scan tag</strong>
+      <span>Live camera. Hold the tag inside the square.</span>
+    </div>
+  </button>
+  <label class="btn" style="position:relative;overflow:hidden">Read a code from a photo<input type="file" accept="image/*" id="camIn" style="position:absolute;inset:0;opacity:0"></label>
+  <form id="manual" class="row" autocomplete="off">
+    <input id="manIn" class="mono" placeholder="Type an ID or use a USB/Bluetooth scanner" style="flex:1" aria-label="Tag ID">
+    <button class="btn">Open</button>
+  </form>
+  <div class="status" id="status" role="status"></div>
+  <div id="result"></div>
+</section>
+
+<style>
+.list{list-style:none;margin:10px 0 0;padding:0}
+.list li button{width:100%;text-align:left;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 4px;border:0;border-bottom:1px solid var(--rule);background:none;cursor:pointer;min-height:56px}
+.list .mono{font-size:17px;color:var(--blue)}
+.list .meta{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{padding:28px 8px;text-align:center;color:var(--mute)}
+</style>
+<section id="v-list" hidden>
+  <div class="row"><input id="q" placeholder="Search ID, name, cage, strain, study…" style="flex:1" aria-label="Search animals"></div>
+  <p class="small mute" id="count" style="margin:8px 0 0"></p>
+  <ul class="list" id="animals"></ul>
+</section>
+
+<style>
+.presets{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:none;min-height:44px;padding:6px 14px;border-radius:999px;border:1px solid var(--rule);background:var(--card);cursor:pointer;text-align:left;line-height:1.2}
+.chip small{display:block;color:var(--mute);font-size:13px}
+.chip[aria-pressed=true]{border-color:var(--blue);background:var(--soft)}
+.prev{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center}
+.prev svg{width:150px;height:auto;display:block}
+.dims{font-size:28px;font-weight:600}
+.note{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--soft)}
+.warn{background:var(--redsoft)}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+@media(max-width:480px){.prev{grid-template-columns:110px minmax(0,1fr)}.prev svg{width:110px}}
+</style>
+<section id="v-tags" hidden>
+  <div class="card" style="display:grid;gap:14px">
+    <h2 style="font-size:20px">Make printable tags</h2>
+    <div class="presets" id="presets"></div>
+    <div class="prev"><div id="tagSvg"></div><div><div class="dims mono" id="dims">–</div><div class="small mute" id="dimNote"></div></div></div>
+    <div class="grid2">
+      <div><label for="tCount">How many tags</label><input id="tCount" type="number" min="1" max="200" value="24"></div>
+      <div><label for="tNext">Next ID number</label><input id="tNext" type="number" min="1" max="999999" class="mono"></div>
+      <div style="grid-column:1/-1" id="flatStyle"><label for="tStyle">Print style</label><select id="tStyle"><option value="recessed">Recessed wells, ink-fill (resin)</option><option value="raised">Raised code, filament swap (FDM)</option><option value="inlay">Two-colour flush inlay (multi-material)</option></select></div>
+    </div>
+    <div class="grid2" id="earOpts">
+      <div><label for="tGap">Ear gap, mm</label><input id="tGap" type="number" step="0.05" min="0.2" max="2"></div>
+      <div><label for="tPost">Post diameter, mm</label><input id="tPost" type="number" step="0.05" min="0.5" max="1.5"></div>
+    </div>
+    <details id="flatOpts" hidden>
+      <summary>Size and shape</summary>
+      <div class="grid2" style="margin-top:6px">
+        <div><label for="tFmt">Code</label><select id="tFmt"><option value="datamatrix">Data Matrix 10×10 (smallest)</option><option value="qrcode">QR code (larger)</option></select></div>
+        <div><label for="tMod">Module size, mm</label><input id="tMod" type="number" step="0.05" min="0.2" max="2"></div>
+        <div><label for="tQuiet">Margin, modules</label><input id="tQuiet" type="number" min="1" max="4"></div>
+        <div><label for="tBase">Plate thickness, mm</label><input id="tBase" type="number" step="0.1" min="0.4" max="4"></div>
+        <div><label for="tRel">Code depth / height, mm</label><input id="tRel" type="number" step="0.05" min="0.1" max="1.5"></div>
+        <div><label for="tHole">Tab hole, mm (0 = no tab)</label><input id="tHole" type="number" step="0.1" min="0" max="5"></div>
+      </div>
+    </details>
+    <div class="note" id="howto"></div>
+    <div class="row">
+      <button class="btn pri" id="mkZip">Download tags (.zip)</button>
+      <button class="btn" id="cpIds">Copy ID list</button>
+    </div>
+    <div class="status small" id="tagStatus" role="status"></div>
+    <div class="note warn small">Anything worn by an animal needs sign-off from your IACUC and vet. Standard printer resins and PLA are not biocompatible: for ear tags, print in a tough biocompatible resin and trial a few animals first. IDs are serial numbers shared by all projects on this phone, so an ID is never printed twice. If a second phone also makes tags, give it a different starting number (for example 500000).</div>
+  </div>
+</section>
+
+<style>
+.stat{display:flex;gap:24px;flex-wrap:wrap}
+.stat b{display:block;font-size:30px;font-weight:600}
+.zone{border-color:color-mix(in srgb,var(--red) 40%,var(--rule))}
+</style>
+<section id="v-proj" hidden style="display:grid;gap:14px">
+  <div class="card" style="display:grid;gap:12px">
+    <div><label for="pName">Project name</label><div class="row"><input id="pName" style="flex:1"><button class="btn" id="pRename">Save name</button></div></div>
+    <div class="stat"><div><b id="sAnimals">0</b><span class="small mute">tagged animals</span></div><div><b id="sNotes">0</b><span class="small mute">log entries</span></div></div>
+    <div class="row"><button class="btn" id="pExport">Export CSV</button><button class="btn" id="pCopy">Copy CSV</button></div>
+  </div>
+  <div class="card" style="display:grid;gap:10px">
+    <h3 style="font-size:17px">Backup (all projects)</h3>
+    <p class="small mute" style="margin:0">Records live only on this phone. Save a backup regularly and keep a copy off the phone; uninstalling the app or clearing its data erases the records.</p>
+    <div class="row"><button class="btn" id="pBackup">Save backup</button><label class="btn" style="position:relative;overflow:hidden">Restore backup<input type="file" accept="application/json,.json" id="pRestoreIn" style="position:absolute;inset:0;opacity:0"></label></div>
+  </div>
+  <div class="card zone" style="display:grid;gap:10px">
+    <h3 style="font-size:17px">Delete data</h3>
+    <p class="small mute" style="margin:0">To clear a single tag, open it on the Scan tab and use “Clear this tag's data”. Deleted data can't be recovered, so export a CSV first.</p>
+    <div class="row"><button class="btn danger" id="pWipe">Delete all tag data in this project</button><button class="btn danger" id="pDel">Delete project</button></div>
+  </div>
+</section>
+</main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{border:0;background:none;min-height:64px;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer;display:grid;place-items:center;gap:2px;padding:6px 0}
+.tabs svg{width:22px;height:22px}
+.tabs button[aria-current=page]{color:var(--blue)}
+.modal{position:fixed;inset:0;z-index:20;background:rgb(0 0 0/.45);display:grid;place-items:end center;padding:12px}
+.modal .card{width:min(560px,100%);max-height:88vh;overflow:auto;display:grid;gap:12px}
+@media(min-width:700px){.modal{place-items:center}}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;max-width:calc(100% - 24px);font-size:15px}
+.toast button{background:none;border:0;color:inherit;font-weight:700;min-height:40px;padding:0 10px;cursor:pointer;text-decoration:underline}
+</style>
+<nav class="tabs" id="tabs">
+  <button data-v="scan" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"/></svg>Scan</button>
+  <button data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg>Animals</button>
+  <button data-v="tags"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="9" width="12" height="12" rx="1"/><path d="M8 13h2v2H8zM12 17h1M10 9V5h4v4"/></svg>Make tags</button>
+  <button data-v="proj"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h7l2 2h9v11H3z"/></svg>Project</button>
+</nav>
+<style>
+.live{position:fixed;inset:0;z-index:40;background:#000;color:#fff;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.live video{width:100%;height:100%;object-fit:cover}
+.live .box{position:absolute;left:50%;top:42%;width:min(62vw,62vh);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 100vmax rgb(0 0 0/.45)}
+.live .msg{position:absolute;left:0;right:0;top:calc(42% + min(31vw,31vh) + 14px);text-align:center;font-size:15px;padding:0 20px}
+.live .bar{display:flex;gap:10px;align-items:center;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#111}
+.live .bar .btn{background:#222;border-color:#333;color:#fff}
+.live input[type=range]{flex:1;min-height:44px;border:0;background:none;padding:0}
+</style>
+<div class="live" id="live" hidden>
+  <div style="position:relative;overflow:hidden"><video id="vid" playsinline muted></video><div class="box"></div><div class="msg" id="liveMsg">Hold the tag inside the square</div></div>
+  <div class="bar"><button class="btn" id="liveClose">Close</button><label class="small" for="zoom" id="zoomLbl" hidden>Zoom</label><input type="range" id="zoom" hidden><button class="btn" id="torch" hidden>Light</button></div>
+</div>
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
+<script>
+// Tag geometry core: QR matrix -> height grid -> watertight STL.
+// Used inline in the app and in node tests (qrcodeLib injected).
+var TagCore = (function () {
+  // IDs are 6-digit serials ("000123"): the most a 10x10 Data Matrix holds.
+  function fmtId(n) { return String(n).padStart(6, "0"); }
+
+  // bwip-js raw symbol -> {n, dark(r,c)}. fmt: "datamatrix" | "qrcode"
+  function matrix(bwip, fmt, text) {
+    var o = bwip.raw(fmt === "qrcode" ? { bcid: "qrcode", text: text, eclevel: "M" } : { bcid: "datamatrix", text: text })[0];
+    return { n: o.pixx, dark: function (r, c) { return o.pixs[r * o.pixx + c] === 1; } };
+  }
+
+  // Build a cell grid for one tag. Cell size = one module.
+  // Each cell: 0 empty, 1 plate, 2 plate + raised dark module.
+  // opts: quiet (modules), tab (bool), hole (modules)
+  function tagGrid(m, opts) {
+    var q = opts.quiet, W = m.n + 2 * q;
+    var hole = Math.max(2, Math.round(opts.holeMm / opts.module));
+    var ring = Math.max(2, Math.round(0.6 / opts.module));
+    var tabH = opts.tab ? hole + 2 * ring : 0;   // tab rows above the code plate
+    var tabW = opts.tab ? hole + 2 * ring : 0;
+    W = Math.max(W, tabW);
+    var H = W + tabH;
+    var g = [];
+    for (var r = 0; r < H; r++) { g.push(new Array(W).fill(0)); }
+    var x0 = Math.floor((W - tabW) / 2);
+    for (r = 0; r < H; r++) for (var c = 0; c < W; c++) {
+      if (r < tabH) {
+        if (c >= x0 && c < x0 + tabW) {
+          var hr = r - ring, hc = c - x0 - ring;
+          var inHole = hr >= 0 && hr < hole && hc >= 0 && hc < hole;
+          g[r][c] = inHole ? 0 : 1;
+        }
+      } else {
+        var cq = Math.floor((W - m.n) / 2), rr = r - tabH - q, cc = c - cq;
+        var code = rr >= 0 && rr < m.n && cc >= 0 && cc < m.n && m.dark(rr, cc);
+        g[r][c] = code ? 2 : 1;
+      }
+    }
+    return { g: g, W: W, H: H };
+  }
+
+  // Heightmap -> triangles. hOf(level) gives [zBottom, zTop] or null for a cell.
+  // Emits per-cell tops/bottoms and walls only where the neighbour column differs,
+  // so the shell is closed. Triangles pushed as flat arrays of 9 numbers.
+  function meshGrid(grid, s, ox, oy, hOf, out, levels) {
+    var g = grid.g, W = grid.W, H = grid.H;
+    function col(r, c) {
+      if (r < 0 || c < 0 || r >= H || c >= W) return null;
+      return hOf(g[r][c]);
+    }
+    function quad(a, b, c2, d) { out.push(a.concat(b, c2)); out.push(a.concat(c2, d)); }
+    for (var r = 0; r < H; r++) for (var c = 0; c < W; c++) {
+      var z = col(r, c); if (!z) continue;
+      // row 0 at the top (far from viewer): y grows downward in grid, flip for STL
+      var x1 = ox + c * s, x2 = x1 + s, y2 = oy + (H - r) * s, y1 = y2 - s;
+      var zb = z[0], zt = z[1];
+      quad([x1, y1, zt], [x2, y1, zt], [x2, y2, zt], [x1, y2, zt]);     // top (+z)
+      quad([x1, y1, zb], [x1, y2, zb], [x2, y2, zb], [x2, y1, zb]);     // bottom (-z)
+      var nb = [[r, c + 1, "E"], [r, c - 1, "W"], [r - 1, c, "N"], [r + 1, c, "S"]];
+      for (var k = 0; k < 4; k++) {
+        var o = col(nb[k][0], nb[k][1]);
+        // spans of this column not covered by neighbour column
+        var spans = [];
+        if (!o) spans.push([zb, zt]);
+        else {
+          if (o[0] > zb) spans.push([zb, Math.min(o[0], zt)]);
+          if (o[1] < zt) spans.push([Math.max(o[1], zb), zt]);
+        }
+        for (var j = 0; j < spans.length; j++) {
+          // split at every z level so vertical edges always meet edge-to-edge
+          var cuts = [spans[j][0]];
+          levels.forEach(function (L) { if (L > spans[j][0] + 1e-9 && L < spans[j][1] - 1e-9) cuts.push(L); });
+          cuts.push(spans[j][1]);
+          for (var u = 0; u + 1 < cuts.length; u++) {
+          var a = cuts[u], b = cuts[u + 1]; if (b <= a) continue;
+          var d = nb[k][2];
+          if (d === "E") quad([x2, y1, a], [x2, y2, a], [x2, y2, b], [x2, y1, b]);
+          if (d === "W") quad([x1, y2, a], [x1, y1, a], [x1, y1, b], [x1, y2, b]);
+          if (d === "N") quad([x2, y2, a], [x1, y2, a], [x1, y2, b], [x2, y2, b]);
+          if (d === "S") quad([x1, y1, a], [x2, y1, a], [x2, y1, b], [x1, y1, b]);
+          }
+        }
+      }
+    }
+  }
+
+  // part: "raised" (one STL, filament swap at base height), "recessed" (ink-fill wells;
+  // also the plate of a two-colour inlay), "inlay" (the dark inserts that fill those wells)
+  function batchTriangles(bwip, ids, o) {
+    var tris = [], s = o.module, gap = o.gap;
+    var cols = Math.max(1, Math.ceil(Math.sqrt(ids.length)));
+    var cell = null;
+    ids.forEach(function (id, i) {
+      var grid = tagGrid(matrix(bwip, o.format, id), o);
+      if (!cell) cell = { w: grid.W * s + gap, h: grid.H * s + gap };
+      var ox = (i % cols) * cell.w, oy = -Math.floor(i / cols) * cell.h;
+      var B = o.base, R = o.relief;
+      meshGrid(grid, s, ox, oy, function (v) {
+        if (o.part === "recessed") return v === 2 ? [0, B - R] : v === 1 ? [0, B] : null;
+        if (o.part === "inlay") return v === 2 ? [B - R, B] : null;
+        return v === 2 ? [0, B + R] : v === 1 ? [0, B] : null;
+      }, tris, [0, B - R, B, B + R]);
+    });
+    return tris;
+  }
+
+  function toBinarySTL(tris, name) {
+    var buf = new ArrayBuffer(84 + tris.length * 50), dv = new DataView(buf);
+    var hdr = (name || "lab tags").slice(0, 79);
+    for (var i = 0; i < hdr.length; i++) dv.setUint8(i, hdr.charCodeAt(i));
+    dv.setUint32(80, tris.length, true);
+    var p = 84;
+    tris.forEach(function (t) {
+      var ux = t[3] - t[0], uy = t[4] - t[1], uz = t[5] - t[2];
+      var vx = t[6] - t[0], vy = t[7] - t[1], vz = t[8] - t[2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      var L = Math.hypot(nx, ny, nz) || 1;
+      dv.setFloat32(p, nx / L, true); dv.setFloat32(p + 4, ny / L, true); dv.setFloat32(p + 8, nz / L, true);
+      for (var k = 0; k < 9; k++) dv.setFloat32(p + 12 + k * 4, t[k], true);
+      dv.setUint16(p + 48, 0, true); p += 50;
+    });
+    return new Uint8Array(buf);
+  }
+
+  return { fmtId: fmtId, matrix: matrix, tagGrid: tagGrid, batchTriangles: batchTriangles, toBinarySTL: toBinarySTL };
+})();
+if (typeof module !== "undefined") module.exports = TagCore;
+// Pierce-and-snap ear tag geometry, built with manifold-3d (exact, watertight solids).
+// Part 1 "tag":  square code plate (code on the outer face) with a post on its back.
+//                The post ends in a cone-shaped barb.
+// Part 2 "cap":  a snap-lock back. Slit petals flex over the barb and spring back
+//                behind it, so the cap can't pull off.
+// Units: mm. Tag is modelled code-face up; the post points down (-z).
+var EarTag = (function () {
+  var PRESETS = {
+    mouse: { module: 0.30, base: 0.8, relief: 0.3, post: 0.70, gap: 0.5 },
+    rat:   { module: 0.40, base: 1.0, relief: 0.3, post: 0.90, gap: 0.9 }
+  };
+
+  // Derived sizes from the post diameter so every part scales together.
+  function dims(o) {
+    var rs = o.post / 2;
+    var d = {
+      rs: rs,                    // shaft radius
+      rb: rs + 0.20,             // barb base radius (the lock lip)
+      rt: rs * 0.55,             // barb tip radius
+      hb: 0.55 + rs * 0.4,       // barb length
+      tp: 0.40 + rs * 0.15,      // petal thickness (what the barb locks behind)
+      tr: 0.25,                  // extra rim height on the cap's outer side
+      rc: rs * 4.0,              // cap outer radius
+      rp: rs * 2.8,              // petal (slit) outer radius
+      sw: Math.max(0.18, rs * 0.4) // slit width
+    };
+    d.L = o.gap + d.tp;          // shaft length from plate back to barb base
+    return d;
+  }
+
+  // Square plate with rounded corners (rc, seen from above) and every top/bottom
+  // edge rounded (re): the convex hull of four doughnuts at each corner, top and bottom.
+  function roundedPlate(M, W, H, rc, re) {
+    var torus = M.CrossSection.circle(re, 20).translate([rc - re, 0]).revolve(40);
+    var pts = [], a = W / 2 - rc;
+    [[-a, -a], [a, -a], [a, a], [-a, a]].forEach(function (p) {
+      pts.push(torus.translate([p[0], p[1], re]));
+      pts.push(torus.translate([p[0], p[1], H - re]));
+    });
+    return M.Manifold.hull(pts);
+  }
+
+  function tag(M, mat, o) {
+    var Manifold = M.Manifold, CrossSection = M.CrossSection;
+    var m = o.module, q = 1, n = mat.n, W = (n + 2 * q) * m;
+    var plate = roundedPlate(M, W, o.base, Math.min(0.5, W * 0.14), Math.min(0.2, o.base * 0.25));
+    var wells = [];
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (mat.dark(y, x)) {
+      // row 0 at +y so the code reads correctly when viewed from above
+      var cx = -W / 2 + (x + q + 0.5) * m, cy = W / 2 - (y + q + 0.5) * m;
+      wells.push(Manifold.cube([m + 0.002, m + 0.002, o.relief + 0.01], true).translate([cx, cy, o.base - o.relief / 2 + 0.005]));
+    }
+    var d = dims(o);
+    var shaft = Manifold.cylinder(d.L + 0.1, d.rs, d.rs, 32).translate([0, 0, -d.L]);
+    var barb = Manifold.cylinder(d.hb, d.rt, d.rb, 32).translate([0, 0, -d.L - d.hb]);
+    // small fillet ring where the post meets the plate (strength)
+    var root = Manifold.cylinder(0.15, d.rs + 0.12, d.rs, 32).translate([0, 0, -0.15]);
+    var solid = Manifold.union([plate, shaft, barb, root]);
+    return wells.length ? Manifold.difference([solid].concat(wells)) : solid;
+  }
+
+  // fit: extra clearance of the hole over the shaft radius (mm). notches: 0-3 marks on the rim.
+  function cap(M, o, fit, notches) {
+    var Manifold = M.Manifold, CrossSection = M.CrossSection, d = dims(o);
+    var rh = d.rs + fit;
+    // body = disk + raised rim, made by revolving a profile with rounded outer corners
+    var H = d.tp + d.tr, re = 0.15;
+    var prof = CrossSection.square([d.rc - re, H - 2 * re]).translate([0, re]).offset(re, "Round", 2, 16)
+      .intersect(CrossSection.square([d.rc + 1, H + 1]).translate([0, -0.5]));
+    var body = prof.revolve(64);
+    var recess = Manifold.cylinder(d.tr + 0.1, d.rp + 0.05, d.rp + 0.05, 48).translate([0, 0, d.tp]);
+    var cuts = [Manifold.cylinder(d.tp + 0.1, rh, rh, 32).translate([0, 0, -0.05]),
+      // lead-in chamfer on the ear side, so the barb finds the hole
+      Manifold.cylinder(0.12, rh + 0.12, rh, 32).translate([0, 0, -0.001])];
+    for (var k = 0; k < 4; k++) cuts.push(Manifold.cube([d.rp, d.sw, d.tp + 0.1]).translate([0, -d.sw / 2, -0.05]).rotate([0, 0, 45 + 90 * k]));
+    for (var j = 0; j < notches; j++) cuts.push(Manifold.cube([0.3, 0.2, d.tp + d.tr + 0.1], true).translate([d.rc, 0, (d.tp + d.tr) / 2]).rotate([0, 0, 90 + j * 25]));
+    return Manifold.difference([body, recess].concat(cuts));
+  }
+
+  function grid(parts, pitch) {
+    var cols = Math.max(1, Math.ceil(Math.sqrt(parts.length)));
+    return parts.map(function (p, i) { return p.translate([(i % cols) * pitch, -Math.floor(i / cols) * pitch, 0]); });
+  }
+
+  // Returns { tags: Manifold, caps: Manifold, size: {...} }
+  // caps: one standard cap per tag, plus a fit-test set (tight/standard/loose = 1/2/3 notches).
+  function batch(M, bwip, ids, o) {
+    var d = dims(o), W = (TagCore.matrix(bwip, "datamatrix", ids[0]).n + 2) * o.module;
+    var tags = grid(ids.map(function (id) { return tag(M, TagCore.matrix(bwip, "datamatrix", id), o); }), W + 2.5);
+    var fits = [0.03, 0.06, 0.10];
+    var caps = ids.map(function () { return cap(M, o, fits[1], 0); });
+    if (o.fitTest !== false) fits.forEach(function (f, i) { caps.push(cap(M, o, f, i + 1)); });
+    caps = grid(caps, 2 * d.rc + 1.5);
+    return {
+      tags: M.Manifold.compose(tags), caps: M.Manifold.compose(caps),
+      size: { plate: W, thick: o.base, post: o.post, gap: o.gap, total: o.base + d.L + d.hb, cap: 2 * d.rc, capThick: d.tp + d.tr, barb: 2 * d.rb }
+    };
+  }
+
+  function toSTL(man, name) {
+    var mesh = man.getMesh(), np = mesh.numProp, v = mesh.vertProperties, t = mesh.triVerts;
+    var nt = t.length / 3, buf = new ArrayBuffer(84 + nt * 50), dv = new DataView(buf);
+    var hdr = (name || "ear tags").slice(0, 79);
+    for (var i = 0; i < hdr.length; i++) dv.setUint8(i, hdr.charCodeAt(i));
+    dv.setUint32(80, nt, true);
+    var p = 84;
+    for (var f = 0; f < nt; f++) {
+      var a = t[3 * f] * np, b = t[3 * f + 1] * np, c = t[3 * f + 2] * np;
+      var ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2];
+      var wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2];
+      var nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, L = Math.hypot(nx, ny, nz) || 1;
+      dv.setFloat32(p, nx / L, true); dv.setFloat32(p + 4, ny / L, true); dv.setFloat32(p + 8, nz / L, true);
+      [a, b, c].forEach(function (q, k) { dv.setFloat32(p + 12 + k * 12, v[q], true); dv.setFloat32(p + 16 + k * 12, v[q + 1], true); dv.setFloat32(p + 20 + k * 12, v[q + 2], true); });
+      dv.setUint16(p + 48, 0, true); p += 50;
+    }
+    return new Uint8Array(buf);
+  }
+
+  return { PRESETS: PRESETS, dims: dims, tag: tag, cap: cap, batch: batch, toSTL: toSTL };
+})();
+
+</script>
+<script>
+{
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad2 = n => String(n).padStart(2, "0");
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); };
+const stamp = t => { const d = new Date(t); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); };
+const keyOf = code => { const k = String(code).trim().replace(/[^A-Za-z0-9_.~:@+-]/g, "_").slice(0, 120); return k === "." || k === ".." ? "_" : k; };
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+async function saveFile(name, mime, data) {
+  if (!window.Android) throw new Error("Saving files only works inside the Android app.");
+  const blob = data instanceof Blob ? data : new Blob([data], { type: mime });
+  const b64 = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(blob); });
+  const res = window.Android.saveFile(name, mime, b64);
+  if (String(res).startsWith("ERR:")) throw new Error(String(res).slice(4));
+  return res;
+}
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+function loadScript(src) {
+  return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => bad(new Error("Could not load " + src)); document.head.appendChild(s); });
+}
+const FIELDS = [["name","Name / label"],["species","Species"],["strain","Strain"],["sex","Sex"],["dob","Date of birth"],["cage","Cage"],["study","Study / group"],["genotype","Genotype"]];
+
+/* ---------- storage: shared db, or this device only ---------- */
+const Local = {
+  mode: "local", subs: new Set(),
+  read() { return lsGet("labtags-v1") || { projects: {}, serial: 1 }; },
+  write(d) { lsSet("labtags-v1", d); this.subs.forEach(f => f()); },
+  watchProjects(cb) { const f = () => { const d = this.read(); cb(Object.entries(d.projects).map(([id, p]) => ({ id, name: p.name, created: p.created }))); }; this.subs.add(f); f(); return () => this.subs.delete(f); },
+  watchTags(pid, cb) { const f = () => { const p = this.read().projects[pid]; cb(p ? Object.entries(p.tags || {}).map(([k, t]) => ({ ...t, key: k })) : []); }; this.subs.add(f); f(); return () => this.subs.delete(f); },
+  async saveProject(pid, data) { const d = this.read(); d.projects[pid] = { ...(d.projects[pid] || { tags: {} }), ...data }; this.write(d); },
+  async deleteProject(pid) { const d = this.read(); delete d.projects[pid]; this.write(d); },
+  async saveTag(pid, key, t) { const d = this.read(); d.projects[pid].tags = d.projects[pid].tags || {}; d.projects[pid].tags[key] = t; this.write(d); },
+  async deleteTag(pid, key) { const d = this.read(); if (d.projects[pid]) delete d.projects[pid].tags[key]; this.write(d); },
+  async reserve(n) { const d = this.read(); const s = d.serial || 1; d.serial = s + n; this.write(d); return s; }
+};
+/* ---------- state ---------- */
+const S = { store: Local, user: null, me: null, projects: [], pid: lsGet("labtags-pid"), tags: [], view: "scan", openKey: null, pendingCode: null, editing: false, unTags: null, names: {} };
+let ZX = null, BW = null;
+
+function banner(text) { const b = $("#banner"); b.hidden = !text; b.textContent = text || ""; }
+function setStatus(t, cls) { const s = $("#status"); s.textContent = t || ""; s.className = "status " + (cls || ""); }
+function toast(text, undo) {
+  const r = $("#toastRoot"); r.innerHTML = '<div class="toast"><span></span>' + (undo ? '<button>Undo</button>' : "") + "</div>";
+  r.querySelector("span").textContent = text;
+  if (undo) r.querySelector("button").onclick = () => { r.innerHTML = ""; undo(); };
+  clearTimeout(toast.t); toast.t = setTimeout(() => { r.innerHTML = ""; }, 8000);
+}
+function modal(html, bind) {
+  const r = $("#modalRoot"); r.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><div class="card">' + html + "</div></div>";
+  const close = () => { r.innerHTML = ""; };
+  r.querySelector(".modal").addEventListener("click", e => { if (e.target.classList.contains("modal")) close(); });
+  bind(r.querySelector(".card"), close);
+  const f = r.querySelector("input,button"); if (f) f.focus();
+}
+function confirmBox({ title, body, typed, okText }) {
+  return new Promise(res => modal(
+    "<h3>" + esc(title) + "</h3><p class='mute' style='margin:0'>" + esc(body) + "</p>" +
+    (typed ? "<div><label for='cfT'>Type " + esc(typed) + " to confirm</label><input id='cfT' autocomplete='off'></div>" : "") +
+    "<div class='row' style='justify-content:flex-end'><button class='btn' data-x>Cancel</button><button class='btn danger fill' data-ok " + (typed ? "disabled" : "") + ">" + esc(okText) + "</button></div>",
+    (c, close) => {
+      const ok = c.querySelector("[data-ok]");
+      if (typed) c.querySelector("#cfT").oninput = e => { ok.disabled = e.target.value.trim() !== typed; };
+      c.querySelector("[data-x]").onclick = () => { close(); res(false); };
+      ok.onclick = () => { close(); res(true); };
+    }));
+}
+
+/* ---------- projects ---------- */
+const project = () => S.projects.find(p => p.id === S.pid);
+function renderProjects() {
+  const sel = $("#projSel");
+  if (!S.projects.length) { sel.innerHTML = "<option>No projects yet</option>"; return; }
+  sel.innerHTML = S.projects.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(p => "<option value='" + esc(p.id) + "'>" + esc(p.name || "Untitled") + "</option>").join("");
+  sel.value = S.pid;
+}
+function selectProject(pid) {
+  if (S.unTags) { S.unTags(); S.unTags = null; }
+  S.pid = pid; lsSet("labtags-pid", pid); S.tags = []; S.openKey = null; S.pendingCode = null; S.editing = false;
+  renderProjects(); renderAll();
+  if (!pid) return;
+  S.unTags = S.store.watchTags(pid, tags => { S.tags = tags; renderAll(); }, e => banner("Lost connection to the shared data (" + e.code + "). Reopen the page to reconnect."));
+}
+function onProjects(list, settled) {
+  S.projects = list;
+  if (!list.find(p => p.id === S.pid)) { const first = list[0]; selectProject(first ? first.id : null); }
+  else if (!S.unTags) selectProject(S.pid);
+  else renderProjects();
+  if (!list.length && settled !== false && !$("#modalRoot").innerHTML) newProject(true);
+}
+function newProject(first) {
+  modal("<h3>" + (first ? "Create your first project" : "New project") + "</h3><p class='small mute' style='margin:0'>Each project keeps its own animal records. The same tag scanned in another project shows that project's record.</p><div><label for='npN'>Project name</label><input id='npN' placeholder='e.g. Tumour xenograft cohort B'></div><div class='row' style='justify-content:flex-end'>" + (first ? "" : "<button class='btn' data-x>Cancel</button>") + "<button class='btn pri' data-ok>Create</button></div>",
+    (c, close) => {
+      const go = async () => {
+        const name = c.querySelector("#npN").value.trim(); if (!name) return c.querySelector("#npN").focus();
+        const pid = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        try { await S.store.saveProject(pid, { name, created: Date.now(), by: S.me }); close(); selectProject(pid); }
+        catch (e) { toast("Couldn't create the project: " + (e.message || e.code)); }
+      };
+      c.querySelector("[data-ok]").onclick = go;
+      c.querySelector("#npN").onkeydown = e => { if (e.key === "Enter") go(); };
+      const x = c.querySelector("[data-x]"); if (x) x.onclick = close;
+    });
+}
+
+/* ---------- scanning ---------- */
+async function ensureZX() {
+  if (ZX) return ZX;
+  await loadScript("lib/zxing.min.js");
+  const Z = window.ZXing, h = new Map();
+  h.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.DATA_MATRIX, Z.BarcodeFormat.QR_CODE]);
+  h.set(Z.DecodeHintType.TRY_HARDER, true);
+  const r = new Z.MultiFormatReader(); r.setHints(h);
+  ZX = { Z, r }; return ZX;
+}
+function tryCanvas(c) {
+  const { Z, r } = ZX, w = c.width, h = c.height, d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const lum = new Uint8ClampedArray(w * h);
+  for (let i = 0; i < w * h; i++) lum[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
+  for (const B of [Z.HybridBinarizer, Z.GlobalHistogramBinarizer]) {
+    try { return r.decode(new Z.BinaryBitmap(new B(new Z.RGBLuminanceSource(lum, w, h)))).getText(); } catch (e) { r.reset(); }
+  }
+  return null;
+}
+async function decodeImage(file) {
+  await ensureZX();
+  const img = await createImageBitmap(file);
+  // Centre crops first (tag is usually centred), then the whole frame; each at a few angles.
+  const crops = [0.55, 0.32, 1], angles = [0, 15, -15, 30, -30, 45], sizes = [900, 600];
+  let n = 0;
+  for (const cf of crops) for (const sz of sizes) for (const a of angles) {
+    const cw = img.width * cf, ch = img.height * cf, sx = (img.width - cw) / 2, sy = (img.height - ch) / 2;
+    const k = Math.min(1.6, sz / Math.max(cw, ch)), W = Math.round(cw * k), H = Math.round(ch * k), D = Math.ceil(Math.hypot(W, H));
+    const c = document.createElement("canvas"); c.width = D; c.height = D;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#888"; g.fillRect(0, 0, D, D);
+    g.translate(D / 2, D / 2); g.rotate(a * Math.PI / 180); g.drawImage(img, sx, sy, cw, ch, -W / 2, -H / 2, W, H);
+    const t = tryCanvas(c); if (t) return t;
+    if (++n % 4 === 0) { setStatus("Reading the code… " + Math.round(100 * n / 36) + "%"); await new Promise(r => setTimeout(r, 0)); }
+  }
+  return null;
+}
+$("#camIn").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (!S.pid) return setStatus("Create a project first.", "err");
+  setStatus("Reading the code…");
+  try {
+    const code = await decodeImage(f);
+    if (!code) return setStatus("No code found. Move closer so the tag fills most of the frame, keep it flat and in focus, and avoid glare.", "err");
+    openCode(code);
+  } catch (err) { setStatus("Couldn't read that photo: " + err.message, "err"); }
+});
+$("#manual").addEventListener("submit", e => { e.preventDefault(); const v = $("#manIn").value.trim(); if (!v) return; $("#manIn").value = ""; openCode(v); });
+
+function openCode(code) {
+  if (!S.pid) return setStatus("Create a project first.", "err");
+  const key = keyOf(code), t = S.tags.find(x => x.key === key);
+  S.openKey = key; S.editing = !t; S.pendingCode = t ? null : String(code).trim();
+  setStatus(t ? "Found in " + (project()?.name || "this project") + "." : "New tag in this project. Fill in the animal's details.", t ? "ok" : "");
+  show("scan"); renderResult();
+}
+
+/* ---------- live camera scanning ---------- */
+const L = { stream: null, track: null, timer: 0, frame: 0, torch: false };
+async function startLive() {
+  if (!S.pid) return setStatus("Create a project first.", "err");
+  $("#live").hidden = false; $("#liveMsg").textContent = "Starting camera…";
+  try {
+    await ensureZX();
+    L.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  } catch (e) { stopLive(); return setStatus("Camera unavailable: " + (e.message || e.name) + ". Allow camera access for Lab Tags in Android settings, or read a code from a photo.", "err"); }
+  const v = $("#vid"); v.srcObject = L.stream; await v.play().catch(() => {});
+  L.track = L.stream.getVideoTracks()[0];
+  const caps = L.track.getCapabilities ? L.track.getCapabilities() : {};
+  try { if (caps.focusMode && caps.focusMode.includes("continuous")) await L.track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) {}
+  const z = $("#zoom");
+  if (caps.zoom) { z.min = caps.zoom.min; z.max = caps.zoom.max; z.step = caps.zoom.step || 0.1; z.value = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 2)); z.hidden = false; $("#zoomLbl").hidden = false; setZoom(); }
+  $("#torch").hidden = !caps.torch;
+  $("#liveMsg").textContent = "Hold the tag inside the square. Tiny tags: zoom in and hold the phone about 10 cm away.";
+  L.frame = 0; tick();
+}
+function setZoom() { if (L.track) L.track.applyConstraints({ advanced: [{ zoom: +$("#zoom").value }] }).catch(() => {}); }
+$("#zoom").addEventListener("input", setZoom);
+$("#torch").addEventListener("click", () => { L.torch = !L.torch; L.track && L.track.applyConstraints({ advanced: [{ torch: L.torch }] }).catch(() => {}); });
+function tick() {
+  if (!L.stream) return;
+  const v = $("#vid");
+  if (v.videoWidth) {
+    // the on-screen square maps to the centre of the frame; crop a little wider than it
+    const side = Math.min(v.videoWidth, v.videoHeight) * 0.8, sx = (v.videoWidth - side) / 2, sy = (v.videoHeight - side) / 2;
+    const a = [0, 20, -20, 45][L.frame % 4], sz = L.frame % 8 < 4 ? 640 : 420, D = Math.ceil(sz * 1.42);
+    const c = tick.c || (tick.c = document.createElement("canvas")); c.width = D; c.height = D;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#888"; g.fillRect(0, 0, D, D);
+    g.translate(D / 2, D / 2); g.rotate(a * Math.PI / 180); g.drawImage(v, sx, sy, side, side, -sz / 2, -sz / 2, sz, sz);
+    const t = tryCanvas(c); L.frame++;
+    if (t) { try { navigator.vibrate && navigator.vibrate(80); } catch (e) {} stopLive(); return openCode(t); }
+  }
+  L.timer = setTimeout(tick, 60);
+}
+function stopLive() {
+  clearTimeout(L.timer);
+  if (L.stream) L.stream.getTracks().forEach(t => t.stop());
+  L.stream = null; L.track = null; L.torch = false; $("#live").hidden = true; $("#vid").srcObject = null;
+}
+$("#target").addEventListener("click", startLive);
+$("#liveClose").addEventListener("click", stopLive);
+document.addEventListener("visibilitychange", () => { if (document.hidden && L.stream) stopLive(); });
+window.onAndroidBack = () => {
+  if (L.stream || !$("#live").hidden) { stopLive(); return true; }
+  if ($("#modalRoot").innerHTML) { $("#modalRoot").innerHTML = ""; return true; }
+  if (S.view !== "scan") { show("scan"); return true; }
+  if (S.openKey) { S.openKey = null; S.editing = false; setStatus(""); renderResult(); return true; }
+  return false;
+};
+
+/* ---------- record card ---------- */
+function renderResult() {
+  const box = $("#result");
+  if (!S.openKey) { box.innerHTML = ""; return; }
+  const t = S.tags.find(x => x.key === S.openKey);
+  if (!t || S.editing) return renderForm(box, t);
+  const log = (t.log || []).slice().sort((a, b) => b.t - a.t);
+  box.innerHTML = "<article class='card rec'>" +
+    "<div class='row' style='justify-content:space-between;align-items:flex-start'><div><div class='idbig mono'>" + esc(t.code || t.key) + "</div><h2>" + esc(t.name || "Unnamed animal") + "</h2><div class='small mute'>" + esc([t.species, t.strain].filter(Boolean).join(" · ")) + "</div></div><button class='btn' id='rEdit'>Edit</button></div>" +
+    "<div class='fields'>" + FIELDS.slice(2).map(([k, l]) => "<div><b>" + l + "</b>" + (esc(t[k]) || "<span class='mute'>–</span>") + "</div>").join("") + "</div>" +
+    "<h3 style='font-size:17px;margin-top:16px'>Log</h3>" +
+    "<form id='addLog' style='display:grid;gap:8px;margin-top:8px'><textarea id='lText' placeholder='Observation, treatment, measurement…'></textarea><div class='row'><input id='lW' type='number' step='0.1' placeholder='Weight, g' style='width:140px'><input id='lD' type='date' value='" + today() + "' style='width:170px' aria-label='Date'><button class='btn pri'>Add entry</button></div></form>" +
+    "<ul class='log'>" + (log.length ? log.map(e => "<li><time>" + esc(e.date || stamp(e.t)) + "" + "</time>" + (e.w ? "<b>" + esc(e.w) + " g</b> " : "") + esc(e.text) + "</li>").join("") : "<li class='mute'>No entries yet.</li>") + "</ul>" +
+    "<div class='row' style='margin-top:16px'><button class='btn danger' id='rClear'>Clear this tag's data</button></div></article>";
+  $("#rEdit").onclick = () => { S.editing = true; renderResult(); };
+  $("#addLog").onsubmit = async e => {
+    e.preventDefault();
+    const text = $("#lText").value.trim(), w = $("#lW").value.trim(); if (!text && !w) return $("#lText").focus();
+    const entry = { t: Date.now(), date: $("#lD").value || today(), text, by: S.me || null }; if (w) entry.w = w;
+    try { await S.store.saveTag(S.pid, t.key, { ...stripKey(t), log: [...(t.log || []), entry], updated: Date.now() }); } catch (err) { toast("Couldn't save: " + (err.message || err.code)); }
+  };
+  $("#rClear").onclick = async () => {
+    const ok = await confirmBox({ title: "Clear tag " + (t.code || t.key) + "?", body: "Removes this animal's details and log from “" + (project()?.name || "") + "”. The tag itself can then be registered again. Other projects are not affected.", okText: "Clear data" });
+    if (!ok) return;
+    const backup = stripKey(t), pid = S.pid;
+    await S.store.deleteTag(pid, t.key); S.openKey = null; setStatus(""); renderResult();
+    toast("Tag " + (t.code || t.key) + " cleared.", () => S.store.saveTag(pid, t.key, backup));
+  };
+}
+const stripKey = t => { const o = { ...t }; delete o.key; return o; };
+function renderForm(box, t) {
+  const v = t || { code: S.pendingCode, species: "Mouse" };
+  box.innerHTML = "<form class='card' id='recF' style='display:grid;gap:10px'><div class='idbig mono'>" + esc(v.code || S.openKey) + "</div><h2 style='font-size:19px'>" + (t ? "Edit animal" : "Register animal") + "</h2>" +
+    "<div class='grid2'>" + FIELDS.map(([k, l]) => "<div><label for='f_" + k + "'>" + l + "</label>" +
+      (k === "species" ? "<select id='f_species'>" + ["Mouse", "Rat", "Other"].map(o => "<option" + (v.species === o ? " selected" : "") + ">" + o + "</option>").join("") + "</select>"
+        : k === "sex" ? "<select id='f_sex'>" + ["", "Female", "Male", "Unknown"].map(o => "<option" + (v.sex === o ? " selected" : "") + ">" + o + "</option>").join("") + "</select>"
+        : "<input id='f_" + k + "' " + (k === "dob" ? "type='date'" : "") + " value='" + esc(v[k]) + "'>") + "</div>").join("") + "</div>" +
+    (t ? "" : "<div><label for='f_note'>First log entry (optional)</label><textarea id='f_note'></textarea></div>") +
+    "<div class='row' style='justify-content:flex-end'><button type='button' class='btn' id='fCancel'>Cancel</button><button class='btn pri'>" + (t ? "Save changes" : "Register") + "</button></div></form>";
+  $("#fCancel").onclick = () => { if (t) { S.editing = false; renderResult(); } else { S.openKey = null; setStatus(""); renderResult(); } };
+  $("#recF").onsubmit = async e => {
+    e.preventDefault();
+    const rec = t ? stripKey(t) : { code: S.pendingCode, created: Date.now(), by: S.me || null, log: [] };
+    FIELDS.forEach(([k]) => { rec[k] = $("#f_" + k).value.trim(); });
+    const note = !t && $("#f_note").value.trim(); if (note) rec.log = [{ t: Date.now(), date: today(), text: note, by: S.me || null }];
+    rec.updated = Date.now();
+    try { await S.store.saveTag(S.pid, S.openKey, rec); S.editing = false; S.pendingCode = null; setStatus("Saved.", "ok"); renderResult(); }
+    catch (err) { toast(err.code === "quota_exceeded" ? "Storage is full. Export and clear old projects." : "Couldn't save: " + (err.message || err.code)); }
+  };
+}
+
+/* ---------- animal list ---------- */
+function renderList() {
+  const q = $("#q").value.trim().toLowerCase();
+  const rows = S.tags.filter(t => !q || [t.code, t.key, t.name, t.cage, t.strain, t.study, t.genotype].join(" ").toLowerCase().includes(q))
+    .sort((a, b) => String(a.code || a.key).localeCompare(String(b.code || b.key)));
+  $("#count").textContent = S.pid ? rows.length + " of " + S.tags.length + " animals in " + (project()?.name || "") : "";
+  $("#animals").innerHTML = rows.length ? rows.map(t => "<li><button data-k='" + esc(t.key) + "'><span class='mono'>" + esc(t.code || t.key) + "</span><span><div>" + esc(t.name || "Unnamed") + "</div><div class='meta'>" + esc([t.cage && "Cage " + t.cage, t.strain, t.sex, t.study].filter(Boolean).join(" · ")) + "</div></span><span class='meta'>" + esc((t.log || []).length) + " notes</span></button></li>").join("")
+    : "<li class='empty'>" + (S.tags.length ? "No matches." : "No animals yet. Scan a tag to register the first one.") + "</li>";
+}
+$("#q").addEventListener("input", renderList);
+$("#animals").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (!b) return; const t = S.tags.find(x => x.key === b.dataset.k); if (t) openCode(t.code || t.key); });
+
+/* ---------- tag maker ---------- */
+const PRESETS = [
+  { id: "ear-mouse", name: "Ear tag · mouse", sub: "3.6 mm square, snap cap", ear: "mouse", v: { fmt: "datamatrix", mod: 0.3, quiet: 1, base: 0.8, rel: 0.3, hole: 0, style: "recessed" } },
+  { id: "ear-rat", name: "Ear tag · rat", sub: "4.8 mm square, snap cap", ear: "rat", v: { fmt: "datamatrix", mod: 0.4, quiet: 1, base: 1.0, rel: 0.3, hole: 0, style: "recessed" } },
+  { id: "fdm", name: "Flat tag · FDM", sub: "Data Matrix, about 7 mm", v: { fmt: "datamatrix", mod: 0.6, quiet: 1, base: 1.0, rel: 0.4, hole: 1.5, style: "raised" } },
+  { id: "cage", name: "Cage tag", sub: "QR, about 25 mm", v: { fmt: "qrcode", mod: 1.0, quiet: 2, base: 1.2, rel: 0.6, hole: 3, style: "raised" } }
+];
+const T = { preset: "ear-mouse", ear: "mouse" };
+let MF = null;
+async function ensureMF() { if (!MF) { const mod = await import("./lib/manifold.js"); MF = await mod.default(); MF.setup(); } return MF; }
+const tv = () => ({ ear: T.ear, earGap: +$("#tGap").value || 0.5, post: +$("#tPost").value || 0.7, format: T.ear ? "datamatrix" : $("#tFmt").value, module: +$("#tMod").value || 0.3, quiet: Math.max(1, Math.round(+$("#tQuiet").value || 1)), base: +$("#tBase").value || 0.8, relief: +$("#tRel").value || 0.3, holeMm: +$("#tHole").value || 0, tab: (+$("#tHole").value || 0) > 0, part: $("#tStyle").value, gap: 2 });
+function applyPreset(id) {
+  const p = PRESETS.find(x => x.id === id); T.preset = id; T.ear = p.ear || null;
+  if (p.ear) { $("#tGap").value = EarTag.PRESETS[p.ear].gap; $("#tPost").value = EarTag.PRESETS[p.ear].post; }
+  $("#earOpts").hidden = !p.ear; $("#flatOpts").hidden = !!p.ear; $("#flatStyle").hidden = !!p.ear;
+  $("#tFmt").value = p.v.fmt; $("#tMod").value = p.v.mod; $("#tQuiet").value = p.v.quiet; $("#tBase").value = p.v.base; $("#tRel").value = p.v.rel; $("#tHole").value = p.v.hole; $("#tStyle").value = p.v.style;
+  renderPresets(); if (S.view === "tags") renderTagPreview();
+}
+function renderPresets() {
+  $("#presets").innerHTML = PRESETS.map(p => "<button class='chip' data-p='" + p.id + "' aria-pressed='" + (T.preset === p.id) + "'>" + p.name + "<small>" + p.sub + "</small></button>").join("");
+}
+$("#presets").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) applyPreset(b.dataset.p); });
+["#tFmt", "#tMod", "#tQuiet", "#tBase", "#tRel", "#tHole", "#tStyle"].forEach(s => $(s).addEventListener("input", () => { if (s !== "#tStyle") { T.preset = null; T.ear = null; $("#earOpts").hidden = true; $("#flatOpts").hidden = false; $("#flatStyle").hidden = false; renderPresets(); } renderTagPreview(); }));
+["#tGap", "#tPost"].forEach(s => $(s).addEventListener("input", renderTagPreview));
+async function ensureBW() { if (!BW) { $("#dimNote").textContent = "Loading the code generator…"; await loadScript("lib/bwip-js-min.js"); BW = window.bwipjs; } return BW; }
+async function renderTagPreview() {
+  const o = tv();
+  try { await ensureBW(); } catch (e) { $("#dimNote").textContent = e.message; return; }
+  let grid; try { grid = TagCore.tagGrid(TagCore.matrix(BW, o.format, "000000"), o.ear ? { ...o, tab: false, quiet: 1 } : o); } catch (e) { $("#dimNote").textContent = "Can't build that code: " + e.message; return; }
+  const c = 10, inks = { 0: "none", 1: "#f4f4f1", 2: "#15181d" };
+  let r = "";
+  grid.g.forEach((row, y) => row.forEach((v, x) => { if (v) r += "<rect x='" + x * c + "' y='" + y * c + "' width='" + (c + .3) + "' height='" + (c + .3) + "' fill='" + inks[v] + "'/>"; }));
+  $("#tagSvg").innerHTML = "<svg viewBox='-4 -4 " + (grid.W * c + 8) + " " + (grid.H * c + 8) + "' role='img' aria-label='Tag preview'><rect x='-4' y='-4' width='" + (grid.W * c + 8) + "' height='" + (grid.H * c + 8) + "' rx='6' fill='#c9cfd8'/>" + r + "</svg>";
+  if (o.ear) {
+    const d = EarTag.dims({ post: o.post, gap: o.earGap }), W = grid.W * o.module;
+    $("#dims").textContent = W.toFixed(1) + " × " + W.toFixed(1) + " mm";
+    $("#dimNote").textContent = "Square code plate, " + o.base + " mm thick. Post Ø" + o.post + " mm, barb Ø" + (2 * d.rb).toFixed(1) + " mm, " + o.earGap + " mm ear gap. Snap cap Ø" + (2 * d.rc).toFixed(1) + " mm. Total depth " + (o.base + d.L + d.hb).toFixed(1) + " mm.";
+    $("#howto").textContent = "Print both STLs in a tough or flexible biocompatible resin, at 0.03–0.05 mm layers. Orient the tags code-up and tilted about 30°, with supports on the back of the plate only, never on the barb. Ink the code wells and wipe the face with IPA. Pierce the ear (a 20G needle or 1 mm punch), push the post through from the outside, then press the cap on, flat side towards the ear, until it clicks. Print the 3 fit-test caps first (1, 2 or 3 notches = tight, standard, loose) and use whichever snaps on firmly but can't be pulled off.";
+    return;
+  }
+  const w = grid.W * o.module, h = grid.H * o.module, codeMm = (grid.W) * o.module;
+  $("#dims").textContent = w.toFixed(1) + " × " + h.toFixed(1) + " mm";
+  $("#dimNote").textContent = "Code area " + codeMm.toFixed(1) + " mm square, " + (o.part === "raised" ? (o.base + o.relief).toFixed(1) : o.base.toFixed(1)) + " mm thick" + (o.tab ? ", " + o.holeMm + " mm tab hole" : "") + ". Module " + o.module + " mm" + (o.module < 0.4 && o.part === "raised" ? " is finer than most FDM nozzles; use resin." : ".");
+  const howto = {
+    recessed: "Print in white or light resin. Dark modules are wells " + o.relief + " mm deep: rub black permanent marker or acrylic paint into them, then wipe the surface clean with isopropyl alcohol. The contrast is what makes it scannable.",
+    raised: "Print in white, then add a filament change (or pause) at " + o.base.toFixed(2) + " mm and switch to black for the raised code. Use a layer height that divides " + o.base + " mm evenly.",
+    inlay: "The zip has two STLs. Import both together as one multi-part object, set the plate to white and the inserts to black, so the code sits flush with the surface."
+  };
+  $("#howto").textContent = howto[o.part];
+}
+function storeZip(files) { // minimal zip writer, store method, CRC32
+  const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = b => { let c = ~0; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  files.forEach(f => {
+    const name = enc.encode(f.name), data = typeof f.data === "string" ? enc.encode(f.data) : f.data, c = crc(data);
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, c, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const ce = new DataView(new ArrayBuffer(46)); ce.setUint32(0, 0x02014b50, true); ce.setUint16(4, 20, true); ce.setUint16(6, 20, true); ce.setUint32(16, c, true); ce.setUint32(20, data.length, true); ce.setUint32(24, data.length, true); ce.setUint16(28, name.length, true); ce.setUint32(42, off, true);
+    cen.push(new Uint8Array(ce.buffer), name); off += 30 + name.length + data.length;
+  });
+  const cs = cen.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cs, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], { type: "application/zip" });
+}
+let lastIds = [];
+$("#mkZip").addEventListener("click", async () => {
+  const st = $("#tagStatus"), o = tv(), n = Math.min(200, Math.max(1, Math.round(+$("#tCount").value || 1)));
+  try {
+    await ensureBW(); st.textContent = "Reserving " + n + " tag numbers…";
+    const start = await S.store.reserve(n), ids = Array.from({ length: n }, (_, i) => TagCore.fmtId(start + i)); lastIds = ids;
+    st.textContent = "Building " + n + " tags…"; await new Promise(r => setTimeout(r, 0));
+    const tag = ids[0] + "-" + ids[ids.length - 1], files = [];
+    if (o.ear) {
+      st.textContent = "Building " + n + " ear tags and caps…"; await new Promise(r => setTimeout(r, 0));
+      const M = await ensureMF(), b = EarTag.batch(M, BW, ids, { ...EarTag.PRESETS[o.ear], module: o.module, base: o.base, relief: o.relief, gap: o.earGap, post: o.post });
+      files.push({ name: "eartags-" + tag + "-tags.stl", data: EarTag.toSTL(b.tags, "ear tags " + tag) });
+      files.push({ name: "eartags-" + tag + "-caps.stl", data: EarTag.toSTL(b.caps, "snap caps " + tag) });
+      b.tags.delete(); b.caps.delete();
+    } else {
+      const parts = o.part === "inlay" ? [["recessed", "plate-white"], ["inlay", "code-black"]] : [[o.part, o.part]];
+      parts.forEach(([p, nm]) => files.push({ name: "tags-" + tag + "-" + nm + ".stl", data: TagCore.toBinarySTL(TagCore.batchTriangles(BW, ids, { ...o, part: p }), "lab tags " + tag) }));
+    }
+    files.push({ name: "tag-ids-" + tag + ".csv", data: "id,printed\n" + ids.map(i => i + "," + today()).join("\n") + "\n" });
+    files.push({ name: "PRINTING.txt", data: "Lab animal tags " + tag + "\n\n" + $("#dims").textContent + " each. " + $("#dimNote").textContent + "\n\n" + $("#howto").textContent + "\n\nTags are laid out in a grid in ID order from the top-left corner, left to right." + (o.ear ? " The caps file has one standard cap per tag, then 3 fit-test caps (1, 2, 3 notches = tight, standard, loose)." : "") + "\nPrint flat, code side up. Test-scan one tag before printing a full batch.\n" });
+    const zip = storeZip(files);
+    st.textContent = "Saving…";
+    const where = await saveFile("lab-tags-" + tag + ".zip", "application/zip", zip);
+    st.textContent = "Saved tags " + ids[0] + " to " + ids[ids.length - 1] + " in " + where + ". Copy the zip to your printer's computer.";
+    renderNext();
+  } catch (e) {
+    st.textContent = "Couldn't make the tags: " + (e.message || e.code);
+  }
+});
+$("#cpIds").addEventListener("click", async () => {
+  const st = $("#tagStatus");
+  if (!lastIds.length) { st.textContent = "Make a batch first; the list holds the IDs of the last batch."; return; }
+  try { await navigator.clipboard.writeText(lastIds.join("\n")); st.textContent = "Copied " + lastIds.length + " IDs."; } catch (e) { st.textContent = "Copy was blocked by the browser."; }
+});
+
+function renderNext() { $("#tNext").value = Local.read().serial || 1; }
+$("#tNext").addEventListener("change", () => { const v = Math.round(+$("#tNext").value); if (v >= 1 && v <= 999999) { const d = Local.read(); d.serial = v; Local.write(d); } else renderNext(); });
+
+/* ---------- project tab ---------- */
+function csv() {
+  const cols = ["code", ...FIELDS.map(f => f[0]), "created", "updated", "log"];
+  const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  return cols.join(",") + "\n" + S.tags.map(t => cols.map(c => c === "log" ? q((t.log || []).map(e => (e.date || stamp(e.t)) + (e.w ? " [" + e.w + " g]" : "") + " " + e.text).join(" | ")) : c === "created" || c === "updated" ? q(t[c] ? stamp(t[c]) : "") : q(c === "code" ? t.code || t.key : t[c])).join(",")).join("\n") + "\n";
+}
+function renderProjTab() {
+  const p = project(); $("#pName").value = p ? p.name : "";
+  $("#sAnimals").textContent = S.tags.length; $("#sNotes").textContent = S.tags.reduce((a, t) => a + (t.log || []).length, 0);
+}
+$("#pRename").onclick = async () => { const n = $("#pName").value.trim(); if (!n || !S.pid) return; await S.store.saveProject(S.pid, { name: n }); toast("Renamed."); };
+$("#pExport").onclick = async () => {
+  try { toast("Saved to " + await saveFile((project()?.name || "project").replace(/[^\w -]/g, "").trim() + " " + today() + ".csv", "text/csv", csv())); } catch (e) { toast("Couldn't save: " + e.message); }
+};
+$("#pBackup").onclick = async () => {
+  try { toast("Backup saved to " + await saveFile("labtags-backup-" + today() + ".json", "application/json", JSON.stringify(Local.read()))); } catch (e) { toast("Couldn't save: " + e.message); }
+};
+$("#pRestoreIn").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  let d; try { d = JSON.parse(await f.text()); if (!d || typeof d.projects !== "object") throw 0; } catch (x) { return toast("That file isn't a Lab Tags backup."); }
+  const n = Object.keys(d.projects).length;
+  const ok = await confirmBox({ title: "Restore this backup?", body: "Replaces everything in the app with the backup's " + n + " project(s). Make a backup of the current data first if you need it.", typed: "RESTORE", okText: "Restore" });
+  if (!ok) return;
+  const cur = Local.read(); d.serial = Math.max(d.serial || 1, cur.serial || 1); Local.write(d); toast("Backup restored.");
+};
+$("#pCopy").onclick = async () => { try { await navigator.clipboard.writeText(csv()); toast("CSV copied."); } catch (e) { toast("Copy was blocked by the browser."); } };
+async function wipeTags(pid, label) {
+  const keys = S.tags.map(t => t.key); let i = 0;
+  for (const k of keys) { await S.store.deleteTag(pid, k); if (++i % 10 === 0) toast(label + " " + i + " of " + keys.length + "…"); }
+  return keys.length;
+}
+$("#pWipe").onclick = async () => {
+  const p = project(); if (!p) return;
+  const ok = await confirmBox({ title: "Delete all tag data?", body: "This permanently removes all " + S.tags.length + " animal records and their logs from “" + p.name + "”. The project stays, and the tags can be registered again.", typed: "DELETE", okText: "Delete all" });
+  if (!ok) return;
+  try { const n = await wipeTags(p.id, "Deleting"); S.openKey = null; renderAll(); toast("Deleted " + n + " records from " + p.name + "."); } catch (e) { toast("Stopped: " + (e.message || e.code)); }
+};
+$("#pDel").onclick = async () => {
+  const p = project(); if (!p) return;
+  const ok = await confirmBox({ title: "Delete project “" + p.name + "”?", body: "Removes the project and all " + S.tags.length + " animal records in it. Other projects are not affected.", typed: "DELETE", okText: "Delete project" });
+  if (!ok) return;
+  try { await wipeTags(p.id, "Deleting"); await S.store.deleteProject(p.id); toast("Project deleted."); } catch (e) { toast("Stopped: " + (e.message || e.code)); }
+};
+
+/* ---------- views ---------- */
+function show(v) {
+  S.view = v;
+  ["scan", "list", "tags", "proj"].forEach(k => { $("#v-" + k).hidden = k !== v; });
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.v === v ? "page" : "false"));
+  if (v === "tags") { renderTagPreview(); renderNext(); }
+  window.scrollTo(0, 0);
+}
+function renderAll() { renderResult(); renderList(); renderProjTab(); }
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) show(b.dataset.v); });
+$("#projSel").addEventListener("change", e => selectProject(e.target.value));
+$("#newProj").addEventListener("click", () => newProject(false));
+applyPreset("ear-mouse");
+
+/* ---------- boot ---------- */
+S.store = Local; Local.watchProjects(onProjects);
+}
+</script>
+</body>
+</html>

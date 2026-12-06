@@ -1,0 +1,34 @@
+MOUSE EAR TAGS: print request
+=============================
+
+Files (units: millimetres. Print at 100% scale. Do NOT let the slicer enlarge "small parts".)
+  mouse-eartags-100001-100020-TAGS.stl   20 tags, each 3.6 x 3.6 x 0.8 mm plate with a 1.6 mm post
+  mouse-eartags-100001-100020-CAPS.stl   23 snap caps, each 2.8 mm across x 0.7 mm
+                                         (20 standard + 3 fit-test caps marked with 1/2/3 notches)
+  mouse-eartag-ASSEMBLED-check.stl       one tag with its cap locked on, for checking only (don't print)
+  preview.png                            pictures of the parts and where each ID sits on the plate
+
+Printer
+  RESIN printer only (SLA / MSLA / DLP, for example Formlabs Form 3/4, Elegoo, Anycubic, Phrozen).
+  Needs XY resolution of 50 microns or better. An FDM (filament) printer cannot make these: the post is 0.7 mm.
+
+Material, in order of preference
+  1. A biocompatible resin rated for skin contact (for example Formlabs BioMed White or Clear, or a dental
+     model/splint resin). Required if the tags will go on animals.
+  2. For a fit and scan test only (not on animals): any TOUGH or FLEXIBLE engineering resin
+     (for example Formlabs Tough 1500 or Durable). Avoid standard brittle resin: the cap petals may crack.
+  Colour: white or light grey, so the inked code shows up.
+
+Settings
+  Layer height 0.025-0.05 mm.
+  TAGS: code face up, tilted about 30 degrees. Supports on the BACK of the plate only, kept off the
+        post and the cone-shaped tip (the tip is the lock). Light/fine support touch points.
+  CAPS: lay flat, notched/recessed side up. Support from the flat underside, or print directly on the
+        build plate if the printer allows.
+  Wash in IPA and post-cure exactly as the resin maker specifies (this matters for biocompatibility).
+
+After printing (we will do this)
+  Rub black permanent marker or acrylic paint into the code wells, then wipe the surface with IPA.
+  Snap a fit-test cap onto a spare tag: use the cap size that clicks on firmly and can't be pulled off.
+
+Questions about the design: Wajid

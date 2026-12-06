@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A small Data Matrix-style tag on a 108dp adaptive-icon canvas (safe zone is the centre 66dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M30,30h48v48h-48z" />
+    <path android:fillColor="#141A22" android:pathData="M34,34h4v40h-4zM34,70h40v4h-40zM42,34h4v4h-4zM50,34h4v4h-4zM58,34h4v4h-4zM66,34h4v4h-4zM70,38h4v4h-4zM70,46h4v4h-4zM70,54h4v4h-4zM70,62h4v4h-4zM46,42h4v4h-4zM54,42h8v4h-8zM42,50h8v4h-8zM58,50h4v8h-4zM46,58h8v4h-8zM62,58h4v4h-4zM50,62h4v4h-4z" />
+</vector>
