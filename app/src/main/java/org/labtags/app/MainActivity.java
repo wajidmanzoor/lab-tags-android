@@ -33,7 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lab Tags: a WebView shell that serves the bundled app from assets/www.
+ * Gagur: a WebView shell that serves the bundled app from assets/www.
  * Works fully offline: every request outside the app's own asset host is
  * answered locally with an empty response, so nothing ever leaves the phone.
  * Records are stored in the WebView's local storage on this device.
@@ -52,7 +52,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.parseColor("#1d5fc4"));
+        getWindow().setStatusBarColor(Color.parseColor("#F3F4F8"));
+        getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         web = new WebView(this);
         setContentView(web);
 
@@ -140,6 +141,7 @@ public class MainActivity extends Activity {
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".json")) return "application/json";
         if (p.endsWith(".wasm")) return "application/wasm";
+        if (p.endsWith(".woff2")) return "font/woff2";
         if (p.endsWith(".mjs")) return "application/javascript";
         return "application/octet-stream";
     }
@@ -178,7 +180,7 @@ public class MainActivity extends Activity {
         web.saveState(out);
     }
 
-    /** Called from the page: saves a file into Downloads/LabTags. */
+    /** Called from the page: saves a file into Downloads/Gagur. */
     private class Bridge {
         @JavascriptInterface
         public String saveFile(String name, String mime, String base64) {
@@ -189,7 +191,7 @@ public class MainActivity extends Activity {
                     ContentValues cv = new ContentValues();
                     cv.put(MediaStore.MediaColumns.DISPLAY_NAME, safe);
                     cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/LabTags");
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Gagur");
                     Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
                     if (uri == null) return "ERR:Android refused to create the file.";
                     try (OutputStream os = getContentResolver().openOutputStream(uri)) {
@@ -201,13 +203,13 @@ public class MainActivity extends Activity {
                         runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE));
                         return "ERR:Allow storage access, then try again.";
                     }
-                    File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "LabTags");
-                    if (!dir.exists() && !dir.mkdirs()) return "ERR:Couldn't create Downloads/LabTags.";
+                    File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Gagur");
+                    if (!dir.exists() && !dir.mkdirs()) return "ERR:Couldn't create Downloads/Gagur.";
                     try (OutputStream os = new FileOutputStream(new File(dir, safe))) {
                         os.write(data);
                     }
                 }
-                return "Downloads/LabTags/" + safe;
+                return "Downloads/Gagur/" + safe;
             } catch (Exception e) {
                 return "ERR:" + e.getMessage();
             }

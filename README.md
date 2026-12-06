@@ -1,12 +1,13 @@
-# Lab Tags (Android)
+# Gagur
 
-Offline Android app for identifying lab mice and rats with tiny 3D-printed Data Matrix tags.
+Offline Android app for identifying lab mice with tiny 3D-printed snap-on ear tags.
 
 * **Projects.** Each project keeps its own animal records. Scanning the same tag in another project shows that project's record (or offers to register it there).
 * **Scan.** Live camera with zoom and torch, read from a photo, type an ID, or use a USB/Bluetooth 2D scanner.
-* **Records.** Name, species, strain, sex, DOB, cage, study/group, genotype, plus a dated log with weights.
+* **View and Edit modes.** In View mode a scan shows the animal's card, read only. In Edit mode a scan opens the record to edit, or registers a new tag.
+* **Records.** Name, species (free text), strain, sex, coat colour, weight, date of birth, date tagged, tagged ear, cage, study/group, genotype, status (active or ended), description, plus a dated log. A weight in the log updates the current weight. The card shows age and a weight trend.
 * **Delete.** "Clear this tag's data" on any record (with Undo). "Delete all tag data in this project" and "Delete project" on the Project tab (type DELETE to confirm).
-* **Make tags.** Generates a zip of print-ready mouse ear tags and snap caps (STL), the ID list and print notes, saved to `Downloads/LabTags`. IDs are 6-digit serials that are never reused on the phone.
+* **Make tags.** Generates a zip of print-ready mouse ear tags and snap caps (STL), the ID list and print notes, saved to `Downloads/Gagur`. IDs are 6-digit serials that are never reused on the phone.
 * **Offline.** No account, no server. Every web request is answered inside the app, so data never leaves the phone. Use Save backup / Restore backup on the Project tab.
 
 ## Build the APK
@@ -51,6 +52,8 @@ The app makes one tag type: the **mouse ear tag**. It's a 3.6 × 3.6 × 0.8 mm c
 Anything worn by an animal needs IACUC and veterinary approval.
 
 ## Files
-* `app/src/main/assets/www/index.html`: the app (UI, storage, scanning, STL and zip generation)
+* `app/src/main/assets/www/index.html`: the app (screens, storage, scanning, tag files)
+* `app/src/main/assets/www/lib/tagcore.js`, `eartag.js`: tag code and ear-tag geometry
+* `app/src/main/assets/www/lib/nunito.woff2`: Nunito font (SIL Open Font License)
 * `app/src/main/assets/www/lib/`: bwip-js (MIT, barcode encoding), ZXing-js (Apache-2.0, decoding) and manifold-3d (Apache-2.0, solid geometry for the ear tags)
 * `app/src/main/java/org/labtags/app/MainActivity.java`: Android shell (WebView, camera permission, file saving)
