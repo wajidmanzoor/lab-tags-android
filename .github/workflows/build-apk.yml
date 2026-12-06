@@ -11,7 +11,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      # GitHub's ubuntu runners ship with the Android SDK (ANDROID_HOME); accept licences just in case
+      - name: Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - name: Build
         run: chmod +x gradlew && ./gradlew --no-daemon assembleRelease
       - uses: actions/upload-artifact@v4
