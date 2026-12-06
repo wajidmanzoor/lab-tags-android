@@ -22,6 +22,20 @@ Offline Android app for identifying lab mice and rats with tiny 3D-printed Data 
 3. Choose **Build > Build App Bundle(s) / APK(s) > Build APK(s)**. The APK is in `app/build/outputs/apk/`.
    From a terminal: `./gradlew assembleRelease` gives `app/build/outputs/apk/release/app-release.apk`.
 
+## Permanent signing key (do this once, before you store real data)
+Android only installs an update over an existing app when both are signed with the same key. Without a permanent key, each GitHub build gets a new key, and updating means backup, uninstall, install, restore.
+
+1. On any computer with Java, run:
+   `keytool -genkeypair -keystore release.jks -storetype PKCS12 -alias labtags -keyalg RSA -keysize 3072 -validity 36500 -dname "CN=Lab Tags"`
+   Choose a password when asked. Use the same one for the key.
+2. Base64-encode it: `base64 -w0 release.jks > ks.txt` (on macOS: `base64 -i release.jks -o ks.txt`).
+3. In the repo, go to **Settings > Secrets and variables > Actions > New repository secret**, and add:
+   * `LABTAGS_KEYSTORE_B64`: the contents of ks.txt
+   * `LABTAGS_KEY_PASSWORD`: the password
+4. Keep release.jks and the password somewhere safe. Never commit them.
+
+The next build is signed with this key. Install it once, uninstalling the earlier test build first. Every later update then installs over it.
+
 ## Install on the phone
 Copy the APK to the phone, open it, and allow **Install unknown apps** for your file manager when Android asks. On first scan, allow camera access.
 

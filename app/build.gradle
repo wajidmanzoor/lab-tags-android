@@ -14,11 +14,25 @@ android {
         versionName '1.0'
     }
 
+    // A permanent key lets new versions install over old ones without losing data.
+    // CI writes it from the repo secrets LABTAGS_KEYSTORE_B64 / LABTAGS_KEY_PASSWORD (see README).
+    def ks = file("${rootDir}/release.jks")
+    signingConfigs {
+        if (ks.exists() && System.getenv("LABTAGS_KEY_PASSWORD")) {
+            permanent {
+                storeFile ks
+                storePassword System.getenv("LABTAGS_KEY_PASSWORD")
+                keyAlias "labtags"
+                keyPassword System.getenv("LABTAGS_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
-            // Signed with the debug key so the release APK installs directly (no Play Store).
-            signingConfig signingConfigs.debug
+            // Uses the permanent key when present, otherwise the debug key (still installs directly).
+            signingConfig signingConfigs.findByName("permanent") ?: signingConfigs.debug
         }
     }
 

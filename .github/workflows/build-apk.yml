@@ -16,7 +16,14 @@ jobs:
       # GitHub's ubuntu runners ship with the Android SDK (ANDROID_HOME); accept licences just in case
       - name: Android SDK licences
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Signing key (from repo secrets, if set)
+        env:
+          KS: ${{ secrets.LABTAGS_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > release.jks; echo "Using the permanent signing key"; else echo "No signing secrets set: using a temporary debug key"; fi
       - name: Build
+        env:
+          LABTAGS_KEY_PASSWORD: ${{ secrets.LABTAGS_KEY_PASSWORD }}
         run: chmod +x gradlew && ./gradlew --no-daemon assembleRelease
       - name: Check the APK
         run: |
