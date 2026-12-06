@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,7 +18,23 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - name: Build
         run: chmod +x gradlew && ./gradlew --no-daemon assembleRelease
+      - name: Check the APK
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          cp "$APK" LabTags.apk
+          ls -la LabTags.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging LabTags.apk | grep -E "^package|sdkVersion|targetSdk|application-label|uses-permission"
+          "$BT/apksigner" verify --print-certs LabTags.apk | head -3
+          unzip -l LabTags.apk | grep -E "assets/www|classes.dex"
       - uses: actions/upload-artifact@v4
         with:
           name: LabTags-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: LabTags.apk
+      - name: Publish as the "latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest LabTags.apk --title "Lab Tags - latest build" --notes "Install on Android: download LabTags.apk on the phone, open it, and allow 'Install unknown apps' when asked. Built from commit ${{ github.sha }}."
